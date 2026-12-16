@@ -1,0 +1,111 @@
+{
+  "site": {
+    "clubName": "Club Major A-6",
+    "badgeName": "MAJOR A-6",
+    "badgeDescriptor": "CASABLANCA RUNNING CLUB",
+    "city": "Casablanca",
+    "country": "Morocco",
+    "bio": "Group Casablanca Running — Un groupe de course à pied privé avec entraîneurs et sorties de loisirs de qualité.",
+    "communityRunners": "300+",
+    "instagramHandle": "@major.a6",
+    "instagramUrl": "https://www.instagram.com/major.a6/",
+    "whatsappUrl": "https://chat.whatsapp.com/DKMQrhuz6AiFITBeBmV0Br?mode=gi_t"
+  },
+  "weeklyRuns": [
+    {
+      "id": "fractionne-coaching",
+      "title": "Fractionné / Coaching Session",
+      "category": "Tempo",
+      "weekday": 2,
+      "time": "6:30 AM",
+      "hour": 6,
+      "minute": 30,
+      "distance": "6–8 km",
+      "meetingPoint": "Parc de la Ligue Arabe · entrée principale",
+      "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Parc+de+la+Ligue+Arabe+Casablanca",
+      "pace": "Séance coachée · tous niveaux",
+      "description": "Intervalles guidés et conseils de coaching, avec plusieurs groupes d’allure.",
+      "attendees": 22,
+      "paceGroups": [
+        { "id": "fractionne-rapide", "label": "Performance", "pace": "4:30–5:15 /km" },
+        { "id": "fractionne-steady", "label": "Intermédiaire", "pace": "5:15–6:15 /km" },
+        { "id": "fractionne-easy", "label": "Accessible", "pace": "6:15+ /km" }
+      ]
+    },
+    {
+      "id": "tempo-corniche",
+      "title": "Tempo Corniche Ain Diab",
+      "category": "Tempo",
+      "weekday": 4,
+      "time": "6:15 AM",
+      "hour": 6,
+      "minute": 15,
+      "distance": "8 km",
+      "meetingPoint": "Corniche Ain Diab · Phare El Hank",
+      "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Phare+El+Hank+Casablanca",
+      "pace": "Tempo progressif · coach-led",
+      "description": "Échauffement, blocs tempo face à l’océan et retour au calme en groupe.",
+      "attendees": 26,
+      "paceGroups": [
+        { "id": "corniche-performance", "label": "Performance", "pace": "4:45–5:30 /km" },
+        { "id": "corniche-steady", "label": "Steady", "pace": "5:30–6:15 /km" },
+        { "id": "corniche-easy", "label": "Easy", "pace": "6:15+ /km" }
+      ]
+    },
+    {
+      "id": "bouskoura-long",
+      "title": "Sortie Forêt Bouskoura",
+      "category": "Long Run",
+      "weekday": 6,
+      "time": "7:00 AM",
+      "hour": 7,
+      "minute": 0,
+      "distance": "10–14 km",
+      "meetingPoint": "Forêt de Bouskoura · entrée principale",
+      "mapsUrl": "https://www.google.com/maps/search/?api=1&query=For%C3%AAt+de+Bouskoura+Casablanca",
+      "pace": "Sortie longue · points de regroupement",
+      "description": "Boucles ombragées, distances au choix et regroupements réguliers.",
+      "attendees": 34,
+      "paceGroups": [
+        { "id": "bouskoura-steady", "label": "Steady", "pace": "5:45–6:15 /km" },
+        { "id": "bouskoura-easy", "label": "Easy", "pace": "6:15–6:45 /km" },
+        { "id": "bouskoura-social", "label": "Loisir", "pace": "6:45+ /km" }
+      ]
+    },
+    {
+      "id": "azhar-social",
+      "title": "Sortie loisir Sidi Bernoussi / Azhar",
+      "category": "Easy",
+      "weekday": 0,
+      "time": "7:30 AM",
+      "hour": 7,
+      "minute": 30,
+      "distance": "5–7 km",
+      "meetingPoint": "Sidi Bernoussi · Parc Azhar",
+      "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Parc+Azhar+Sidi+Bernoussi+Casablanca",
+      "pace": "Allure loisirs · conversation pace",
+      "description": "Une sortie détendue pour découvrir le club et courir à son rythme.",
+      "attendees": 19,
+      "paceGroups": [
+        { "id": "azhar-marche-course", "label": "Marche / course", "pace": "À votre rythme" },
+        { "id": "azhar-easy", "label": "Easy", "pace": "6:30–7:30 /km" },
+        { "id": "azhar-steady", "label": "Steady", "pace": "5:45–6:30 /km" }
+      ]
+    }
+  ],
+  "featuredRoutes": [
+    { "id": "corniche-loop", "name": "Boucle de la Corniche", "area": "Ain Diab · bord de mer", "distance": "5.5 km", "elevation": "25 m", "pace": "Allures tempo", "surface": "Promenade", "difficulty": "Easy", "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Corniche+Ain+Diab+Casablanca" },
+    { "id": "bouskoura-trails", "name": "Sentiers de Bouskoura", "area": "Forêt de Bouskoura", "distance": "10 km", "elevation": "90 m", "pace": "Easy · long run", "surface": "Pistes forestières", "difficulty": "Moderate", "mapsUrl": "https://www.google.com/maps/search/?api=1&query=For%C3%AAt+de+Bouskoura+Casablanca" },
+    { "id": "ligue-arabe-loop", "name": "Boucle urbaine", "area": "Parc de la Ligue Arabe", "distance": "4 km", "elevation": "18 m", "pace": "Easy · intervalles", "surface": "Allées du parc", "difficulty": "Easy", "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Parc+de+la+Ligue+Arabe+Casablanca" },
+    { "id": "azhar-route", "name": "Boucle Azhar", "area": "Sidi Bernoussi", "distance": "6 km", "elevation": "35 m", "pace": "Allure loisirs", "surface": "Parc & rues calmes", "difficulty": "Easy", "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Parc+Azhar+Sidi+Bernoussi+Casablanca" }
+  ],
+  "announcements": [
+    { "id": "coaching-session", "category": "COACHING", "date": "CETTE SEMAINE", "title": "Fractionné encadré au Parc de la Ligue Arabe", "message": "Séance ouverte à tous les niveaux. Choisissez votre groupe d’allure et retrouvez le coach à l’entrée principale." },
+    { "id": "new-runners", "category": "BIENVENUE", "date": "TOUTE L’ANNÉE", "title": "Première sortie avec nous ?", "message": "Rejoignez le groupe WhatsApp pour confirmer le point de rendez-vous et choisir votre groupe avant la sortie." }
+  ],
+  "clubRules": [
+    { "title": "Chaque allure a sa place", "detail": "Groupes coachés, points de regroupement et personne ne reste derrière." },
+    { "title": "On veille les uns sur les autres", "detail": "Partagez les chemins, signalez les obstacles et respectez les autres usagers." },
+    { "title": "Préparez votre sortie", "detail": "Eau, chaussures adaptées et visibilité pour les départs matinaux." }
+  ]
+}

@@ -1,0 +1,9 @@
+import { ArrowUpRight, Footprints, MapPin, Mountain, Navigation } from "lucide-react";
+import { featuredRoutes } from "@/data/runs";
+
+export default function FeaturedRoutes() {
+  return <section className="routes-section content-section" id="routes"><div className="section-heading"><div><p className="section-label">CASABLANCA · LES SPOTS DU CLUB</p><h2>Nos routes, <em>notre terrain.</em></h2></div><span className="schedule-note">Forêt · corniche · parcs</span></div>
+    <div className="route-grid">{featuredRoutes.map((route, index) => <article className="route-card" key={route.id}><a className={`route-map route-map-${index + 1}`} href={route.mapsUrl} target="_blank" rel="noreferrer" aria-label={`Open ${route.name} route in Google Maps`}><div className="map-lines"><span /><span /><span /><span /></div><svg className="route-path" viewBox="0 0 300 150" aria-hidden="true"><path d={index === 0 ? "M33 113 C60 80, 76 125, 107 90 S151 42, 174 66 S225 92, 266 35" : index === 1 ? "M29 112 C55 112, 45 66, 86 78 S121 111, 143 57 S187 27, 203 68 S246 105, 274 42" : "M26 102 C58 125, 52 54, 94 73 S121 120, 156 67 S189 27, 211 48 S248 83, 276 30"} /></svg><span className="map-pin pin-start"><Navigation size={13} fill="currentColor" /></span><span className="map-pin pin-end"><MapPin size={16} fill="currentColor" /></span><span className="map-open"><ArrowUpRight size={15} /></span><span className="route-number">0{index + 1}</span></a>
+      <div className="route-info"><div className="route-overline">{route.area.toUpperCase()} <span>·</span> {route.difficulty.toUpperCase()}</div><h3>{route.name}</h3><div className="route-metrics"><span><Footprints size={14} />{route.distance}</span><span><Mountain size={14} />{route.elevation} climb</span></div><div className="route-tags"><span>{route.pace}</span><span>{route.surface}</span></div></div></article>)}</div>
+  </section>;
+}
