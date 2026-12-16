@@ -1,6 +1,11 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { ArrowRight, ArrowUpRight, Heart, Instagram, MessageCircle } from "lucide-react";
 import Image from "next/image";
-import { announcements, clubRules, clubSite, communityLinks } from "@/data/runs";
+import { clubRules, clubSite, communityLinks } from "@/data/runs";
+import { fetchClubAnnouncements } from "@/lib/clubData";
+import type { Announcement } from "@/types/club";
 
 function communityIcon(name: string) {
   if (name === "Instagram") return <Instagram size={18} />;
@@ -8,6 +13,13 @@ function communityIcon(name: string) {
 }
 
 export default function ClubCommunity() {
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  useEffect(() => {
+    let active = true;
+    void fetchClubAnnouncements().then((items) => { if (active) setAnnouncements(items); });
+    return () => { active = false; };
+  }, []);
+
   return <>
     <section className="club-section content-section" id="about"><div className="club-story"><div className="club-story-mark">A-6<span>✳</span></div><p className="section-label">CLUB MAJOR A-6 · CASABLANCA</p><h2>Casablanca court.<br /><em>Plus forts ensemble.</em></h2><p>{clubSite.bio}</p><a href={clubSite.whatsappUrl} target="_blank" rel="noreferrer" className="button button-dark">Join WhatsApp Group <ArrowRight size={16} /></a></div>
       <div className="club-aside"><div className="community-card"><div className="community-photo"><Image src="/images/group-run-03.jpeg" alt="Club Major A-6 runners celebrating a Casablanca group run" fill sizes="(max-width: 700px) 100vw, 35vw" className="object-cover" /><span className="photo-note">CLUB MAJOR A-6<br />CASABLANCA</span></div><div className="community-caption"><span>THE BEST PART ISN’T THE FINISH.</span><Heart size={17} fill="currentColor" /></div></div>

@@ -31,7 +31,7 @@ export default function RsvpDialog({ run, onClose, onSubmit }: RsvpDialogProps) 
     setSubmitting(true);
     setError("");
     try {
-      await onSubmit({ runId: run.id, name: name.trim(), paceGroupId: selectedPace.id, paceGroupLabel: `${selectedPace.label} · ${selectedPace.pace}` });
+      await onSubmit({ runId: run.id, name: name.trim(), paceGroupId: selectedPace.id, paceGroup: `${selectedPace.label} · ${selectedPace.pace}` });
       onClose();
     } catch {
       setError("We couldn’t save your RSVP. Please try again.");
@@ -44,16 +44,16 @@ export default function RsvpDialog({ run, onClose, onSubmit }: RsvpDialogProps) 
       <button className="modal-close" onClick={onClose} aria-label="Close RSVP" disabled={submitting}><X size={19} /></button>
       <span className="modal-icon">RUN</span>
       <p className="section-label">SAVE YOUR SPOT</p>
-      <h2 id="rsvp-title">Join the run.</h2>
+      <h2 id="rsvp-title">Je participe.</h2>
       <p id="rsvp-description" className="rsvp-run-name">{run.title} <span>·</span> {run.category}</p>
       <div className="modal-details"><span><Clock3 size={15} />{run.time} · {run.distance}</span><a href={run.mapsUrl} target="_blank" rel="noreferrer"><MapPin size={15} />{run.meetingPoint}<span>OPEN MAP ↗</span></a></div>
       <form onSubmit={handleSubmit}>
-        <label className="pace-select-label" htmlFor="rsvp-name">Your name</label>
+        <label className="pace-select-label" htmlFor="rsvp-name">Votre nom</label>
         <input id="rsvp-name" name="name" type="text" autoComplete="name" maxLength={60} placeholder="How should we say hello?" value={name} onChange={(event) => setName(event.target.value)} required autoFocus />
-        <label className="pace-select-label" htmlFor="rsvp-pace">Choose your pace group</label>
+        <label className="pace-select-label" htmlFor="rsvp-pace">Groupe d’allure</label>
         <select id="rsvp-pace" value={paceGroupId} onChange={(event) => setPaceGroupId(event.target.value)} required>{run.paceGroups.map((group) => <option key={group.id} value={group.id}>{group.label} · {group.pace}</option>)}</select>
         {error && <p className="rsvp-error" role="alert">{error}</p>}
-        <button className="button button-primary modal-submit" type="submit" disabled={submitting}>{submitting ? "Saving your spot…" : "Count me in"}<ArrowRight size={16} /></button>
+        <button className="button button-primary modal-submit" type="submit" disabled={submitting}>{submitting ? "Enregistrement…" : "Je participe / RSVP"}<ArrowRight size={16} /></button>
       </form>
       <p className="modal-footnote">Aucune pression. Choisissez votre allure et retrouvons-nous.</p>
     </section>

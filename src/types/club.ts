@@ -19,7 +19,7 @@ export interface PaceGroup {
   pace: string;
 }
 
-export interface RunEvent {
+export interface Run {
   id: string;
   title: string;
   category: RunCategory;
@@ -37,12 +37,14 @@ export interface RunEvent {
   paceGroups: PaceGroup[];
 }
 
-export interface RunRsvp {
+export type RunEvent = Run;
+
+export interface Rsvp {
   id: string;
   runId: string;
   name: string;
   paceGroupId: string;
-  paceGroupLabel: string;
+  paceGroup: string;
   createdAt: string;
 }
 
@@ -50,8 +52,10 @@ export interface NewRunRsvp {
   runId: string;
   name: string;
   paceGroupId: string;
-  paceGroupLabel: string;
+  paceGroup: string;
 }
+
+export type RunRsvp = Rsvp;
 
 export interface Route {
   id: string;

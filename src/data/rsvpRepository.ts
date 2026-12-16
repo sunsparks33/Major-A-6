@@ -1,6 +1,6 @@
 import type { NewRunRsvp, RunRsvp } from "@/types/club";
 
-/** Persistence boundary for run signups; replace this adapter with Supabase/Prisma later. */
+/** Session-only fallback for run signups when Supabase is not reachable. */
 export interface RsvpRepository {
   list(): Promise<RunRsvp[]>;
   create(input: NewRunRsvp): Promise<RunRsvp>;

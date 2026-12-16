@@ -135,6 +135,7 @@ button, select { font: inherit; }
 .rsvp-modal form .pace-select-label { margin-top: 17px; }
 .rsvp-modal button:disabled { cursor: wait; opacity: .75; }
 .rsvp-error { margin: 9px 0 0; color: #a33f32; font-size: 10px; }
+.data-status { margin: -3px 0 14px; padding: 10px 12px; border-left: 3px solid var(--forest); background: #eef4f0; color: #274536; font-size: 10px; line-height: 1.5; }
 .rsvp-drawer { animation: rsvp-enter .18s ease-out; }
 @keyframes rsvp-enter { from { opacity: .6; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 520px) { .modal-backdrop { align-items: end; padding: 0; }.rsvp-drawer { width: 100%; padding: 28px 22px max(24px, env(safe-area-inset-bottom)); max-height: 92dvh; overflow-y: auto; }.rsvp-modal h2 { font-size: 31px; }.modal-details a>span { display: none; } }
