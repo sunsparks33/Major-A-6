@@ -17,7 +17,17 @@ type ConfirmAction = { kind: "run" | "announcement" | "gallery"; id: string; tit
 
 const emptyRun: RunForm = { title: "", category: "Easy", eventDate: "", location: "", distance: "", pace: "", description: "" };
 const asString = (value: unknown) => typeof value === "string" ? value : "";
-const errorMessage = (value: unknown) => value instanceof Error ? value.message : "Une erreur est survenue. Réessayez.";
+function errorInfo(value: unknown) {
+  if (!value || typeof value !== "object") return String(value ?? "Unknown Supabase error");
+  const error = value as { message?: string; code?: string; status?: number | string; statusCode?: number | string; details?: string; hint?: string };
+  const identifiers = [error.status ?? error.statusCode ? `HTTP ${error.status ?? error.statusCode}` : "", error.code ? `code ${error.code}` : ""].filter(Boolean).join(" · ");
+  return [identifiers, error.message || "Unknown Supabase error", error.details ? `Details: ${error.details}` : "", error.hint ? `Hint: ${error.hint}` : ""].filter(Boolean).join(" — ");
+}
+function isUnauthorized(value: unknown) {
+  if (!value || typeof value !== "object") return false;
+  const error = value as { code?: string; status?: number | string; statusCode?: number | string; message?: string };
+  return Number(error.status ?? error.statusCode) === 401 || error.code === "401" || error.code === "PGRST301" || /\b401\b|jwt (?:has )?expired|invalid jwt/i.test(error.message ?? "");
+}
 const isMissingColumn = (error: { code?: string; message?: string } | null, column: string) => Boolean(error && /does not exist|schema cache/i.test(error.message ?? "") && new RegExp(`(?:column|find).*['\"]?${column}['\"]?.*(?:does not exist|schema cache)|(?:does not exist|schema cache).*['\"]?${column}['\"]?`, "i").test(error.message ?? ""));
 const formatDate = (value: string, options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" }) => {
   const date = new Date(value);
@@ -54,15 +64,42 @@ export default function AdminDashboard({ page }: { page: AdminPage }) {
 
   const loadData = useCallback(async () => {
     if (!supabase) { setBusy(false); return; }
+    const client = supabase;
     setBusy(true); setError("");
-    const [runResult, rsvpResult, announcementResult, galleryResult] = await Promise.all([
-      supabase.from("runs").select("*"),
-      supabase.from("rsvps").select("id,run_id,name,pace_group,created_at").order("created_at", { ascending: false }),
-      supabase.from("announcements").select("*"),
-      supabase.from("gallery_images").select("id,title,caption,image_url,storage_path,created_at").order("created_at", { ascending: false }),
+    const fetchRows = () => Promise.all([
+      client.from("runs").select("*"),
+      client.from("rsvps").select("id,run_id,name,pace_group,created_at").order("created_at", { ascending: false }),
+      client.from("announcements").select("*"),
+      client.from("gallery_images").select("id,title,caption,image_url,storage_path,created_at").order("created_at", { ascending: false }),
     ]);
+    let [runResult, rsvpResult, announcementResult, galleryResult] = await fetchRows();
+    const requestErrors = [runResult.error, rsvpResult.error, announcementResult.error, galleryResult.error].filter(Boolean);
+    const unauthorized = requestErrors.find(isUnauthorized);
+    if (unauthorized) {
+      const { data: refreshData, error: refreshError } = await client.auth.refreshSession();
+      if (!refreshError && refreshData.session) {
+        [runResult, rsvpResult, announcementResult, galleryResult] = await fetchRows();
+      } else {
+        const message = refreshError ? `Session refresh failed: ${errorInfo(refreshError)}` : "No active Supabase session is available.";
+        setError(`Supabase returned an unauthorized response. ${message} Please sign in again. Original error: ${errorInfo(unauthorized)}`);
+        await client.auth.signOut();
+        setBusy(false);
+        return;
+      }
+    }
+    const finalUnauthorized = [runResult.error, rsvpResult.error, announcementResult.error, galleryResult.error].find(isUnauthorized);
+    if (finalUnauthorized) {
+      const { data: sessionData } = await client.auth.getSession();
+      const userCheck = sessionData.session ? await client.auth.getUser(sessionData.session.access_token) : { data: { user: null }, error: new Error("No active Supabase session") };
+      if (userCheck.error || !userCheck.data.user) {
+        setError(`The Supabase session is invalid. ${errorInfo(userCheck.error ?? finalUnauthorized)} Please sign in again.`);
+        await client.auth.signOut();
+        setBusy(false);
+        return;
+      }
+    }
     if (runResult.error || rsvpResult.error) {
-      setError(errorMessage(runResult.error ?? rsvpResult.error)); setBusy(false); return;
+      setError(`${runResult.error ? "runs" : "rsvps"}: ${errorInfo(runResult.error ?? rsvpResult.error)}`); setBusy(false); return;
     }
     const rsvpRows = (rsvpResult.data ?? []) as DbRow[];
     const counts: Record<string, number> = {};
@@ -78,9 +115,9 @@ export default function AdminDashboard({ page }: { page: AdminPage }) {
     })).sort((a, b) => new Date(b.eventDate || 0).getTime() - new Date(a.eventDate || 0).getTime());
     setRuns(mappedRuns);
     setRecentRsvps(rsvpRows.map((row, index) => ({ id: asString(row.id) || `rsvp-${index}`, runId: asString(row.run_id), name: asString(row.name) || "Runner", paceGroup: asString(row.pace_group) || "Allure à confirmer", createdAt: asString(row.created_at) })).slice(0, 8));
-    if (announcementResult.error) setError(`Annonces : ${announcementResult.error.message}`);
+    if (announcementResult.error) setError(`announcements: ${errorInfo(announcementResult.error)}`);
     else setAnnouncements(((announcementResult.data ?? []) as DbRow[]).map((row) => ({ id: asString(row.id), title: asString(row.title) || "Annonce", message: asString(row.message ?? row.body ?? row.content), category: asString(row.category) || "CLUB NEWS", pinned: Boolean(row.pinned ?? row.is_pinned ?? false), pinColumn: Object.prototype.hasOwnProperty.call(row, "pinned") ? "pinned" : "is_pinned", contentColumn: Object.prototype.hasOwnProperty.call(row, "message") ? "message" : Object.prototype.hasOwnProperty.call(row, "body") ? "body" : "content", date: asString(row.date ?? row.published_at ?? row.created_at) })));
-    if (galleryResult.error) setError((current) => current ? `${current} · Galerie : ${galleryResult.error.message}` : `Galerie : ${galleryResult.error.message}`);
+    if (galleryResult.error) setError((current) => current ? `${current} · gallery_images: ${errorInfo(galleryResult.error)}` : `gallery_images: ${errorInfo(galleryResult.error)}`);
     else setGallery(((galleryResult.data ?? []) as DbRow[]).map((row) => ({ id: asString(row.id), title: asString(row.title), caption: asString(row.caption), imageUrl: asString(row.image_url), storagePath: asString(row.storage_path), createdAt: asString(row.created_at) })));
     setBusy(false);
   }, []);
