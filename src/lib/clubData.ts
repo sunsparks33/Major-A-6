@@ -10,6 +10,12 @@ export interface ClubScheduleData {
   source: "supabase" | "local";
 }
 
+export interface ClubAnnouncementsResult {
+  announcements: Announcement[];
+  error: string | null;
+  source: "supabase" | "local";
+}
+
 function asString(value: unknown, fallback = "") {
   return typeof value === "string" ? value : fallback;
 }
@@ -66,8 +72,8 @@ function mapAnnouncement(row: Record<string, unknown>): Announcement {
   return {
     id: asString(row.id),
     category: asString(row.category, "CLUB NEWS"),
-    date: asString(row.date ?? row.published_at, "CLUB UPDATE"),
-    title: asString(row.title, "Club announcement"),
+    date: asString(row.created_at ?? row.published_at ?? row.date, "CLUB UPDATE"),
+    title: asString(row.title ?? row.name, "Club announcement"),
     message: asString(row.message ?? row.body ?? row.content),
     pinned: Boolean(row.pinned ?? row.is_pinned ?? false),
   };
@@ -97,24 +103,32 @@ export async function fetchClubSchedule(): Promise<ClubScheduleData> {
       announcements: announcementsResult.error ? fallbackAnnouncements : (announcementsResult.data ?? []).map((row) => mapAnnouncement(row as Record<string, unknown>)),
       source: "supabase",
     };
-  } catch {
+  } catch (error) {
+    console.warn("[Club Major A-6] Runs or RSVP query failed; using local club data.", error);
     return localSchedule();
   }
 }
 
-export async function fetchClubAnnouncements(): Promise<Announcement[]> {
-  if (!supabase) return fallbackAnnouncements;
+export async function fetchClubAnnouncements(): Promise<ClubAnnouncementsResult> {
+  if (!supabase) return { announcements: fallbackAnnouncements, error: null, source: "local" };
   try {
     const { data, error } = await supabase.from("announcements").select("*");
     if (error) {
       console.warn("[Club Major A-6] Could not load announcements from Supabase; using local announcements.", error.message);
-      return fallbackAnnouncements;
+      return { announcements: fallbackAnnouncements, error: error.message, source: "local" };
     }
-    if (!data?.length) return fallbackAnnouncements;
-    return data.map((row) => mapAnnouncement(row as Record<string, unknown>)).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+    if (!data?.length) return { announcements: fallbackAnnouncements, error: null, source: "local" };
+    const announcements = data.map((row) => mapAnnouncement(row as Record<string, unknown>)).sort((a, b) => {
+      const pinOrder = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+      if (pinOrder) return pinOrder;
+      const dateA = new Date(a.date).getTime();
+      const dateB = new Date(b.date).getTime();
+      return Number.isNaN(dateA) || Number.isNaN(dateB) ? 0 : dateB - dateA;
+    });
+    return { announcements, error: null, source: "supabase" };
   } catch (error) {
     console.warn("[Club Major A-6] Announcement request failed; using local announcements.", error);
-    return fallbackAnnouncements;
+    return { announcements: fallbackAnnouncements, error: error instanceof Error ? error.message : "Announcement request failed", source: "local" };
   }
 }
 

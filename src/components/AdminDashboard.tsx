@@ -103,8 +103,9 @@ export default function AdminDashboard({ page }: { page: AdminPage }) {
     event.preventDefault(); if (!supabase) return;
     setSavingRun(true); setError(""); setNotice("");
     const payload = { title: runForm.title.trim(), category: runForm.category, description: runForm.description.trim(), distance: `${runForm.distance.trim()} km`, meeting_point: runForm.location.trim(), location_name: runForm.location.trim(), pace: runForm.pace.trim(), event_date: new Date(runForm.eventDate).toISOString() };
-    const result = editingRunId ? await supabase.from("runs").update(payload).eq("id", editingRunId) : await supabase.from("runs").insert(payload);
+    const result = editingRunId ? await supabase.from("runs").update(payload).eq("id", editingRunId).select("id") : await supabase.from("runs").insert(payload).select("id");
     if (result.error) setError(result.error.message);
+    else if (!result.data?.length) setError("Aucune sortie n’a été modifiée. Vérifiez les droits d’accès Supabase.");
     else { setNotice(editingRunId ? "Sortie mise à jour." : "Nouvelle sortie créée."); setRunFormOpen(false); await loadData(); }
     setSavingRun(false);
   }
@@ -127,8 +128,8 @@ export default function AdminDashboard({ page }: { page: AdminPage }) {
 
   async function deleteRun(id: string) {
     if (!supabase) return;
-    const { error: deleteError } = await supabase.from("runs").delete().eq("id", id);
-    if (deleteError) setError(deleteError.message); else { setConfirm(null); setSelectedRun(null); setNotice("Sortie supprimée."); await loadData(); }
+    const { data, error: deleteError } = await supabase.from("runs").delete().eq("id", id).select("id");
+    if (deleteError) setError(deleteError.message); else if (!data?.length) setError("La sortie n’a pas été supprimée. Vérifiez les droits d’accès Supabase."); else { setConfirm(null); setSelectedRun(null); setNotice("Sortie supprimée."); await loadData(); }
   }
 
   async function createAnnouncement(event: FormEvent<HTMLFormElement>) {
@@ -136,13 +137,14 @@ export default function AdminDashboard({ page }: { page: AdminPage }) {
     const preferredPin = announcements[0]?.pinColumn ?? "pinned";
     const preferredContent = announcements[0]?.contentColumn ?? "message";
     const pinColumns = [preferredPin, preferredPin === "pinned" ? "is_pinned" : "pinned"] as const;
-    const contentColumns = [preferredContent, preferredContent === "message" ? "body" : "message"] as const;
+    const contentColumns = [...new Set([preferredContent, "message", "body", "content"])] as Array<"message" | "body" | "content">;
     let createError: { code?: string; message: string } | null = null;
     let saved = false;
     for (const contentColumn of contentColumns) {
       for (const pinColumn of pinColumns) {
-        const { error: insertError } = await supabase.from("announcements").insert({ title: announcementTitle.trim(), [contentColumn]: announcementMessage.trim(), category: "CLUB NEWS", [pinColumn]: false });
-        if (!insertError) { saved = true; createError = null; break; }
+        const { data, error: insertError } = await supabase.from("announcements").insert({ title: announcementTitle.trim(), [contentColumn]: announcementMessage.trim(), category: "CLUB NEWS", [pinColumn]: false }).select("id");
+        if (!insertError && data?.length) { saved = true; createError = null; break; }
+        if (!insertError) { createError = { message: "Annonce non créée. Vérifiez les droits d’accès Supabase." }; break; }
         createError = insertError;
         if (!isMissingColumn(insertError, contentColumn) && !isMissingColumn(insertError, pinColumn)) break;
       }
@@ -153,14 +155,14 @@ export default function AdminDashboard({ page }: { page: AdminPage }) {
 
   async function togglePinned(item: AdminAnnouncement) {
     if (!supabase) return;
-    const { error: updateError } = await supabase.from("announcements").update({ [item.pinColumn]: !item.pinned }).eq("id", item.id);
-    if (updateError) setError(updateError.message); else { setNotice(item.pinned ? "Annonce désépinglée." : "Annonce épinglée."); await loadData(); }
+    const { data, error: updateError } = await supabase.from("announcements").update({ [item.pinColumn]: !item.pinned }).eq("id", item.id).select("id");
+    if (updateError) setError(updateError.message); else if (!data?.length) setError("L’annonce n’a pas été modifiée. Vérifiez les droits d’accès Supabase."); else { setNotice(item.pinned ? "Annonce désépinglée." : "Annonce épinglée."); await loadData(); }
   }
 
   async function deleteAnnouncement(id: string) {
     if (!supabase) return;
-    const { error: deleteError } = await supabase.from("announcements").delete().eq("id", id);
-    if (deleteError) setError(deleteError.message); else { setConfirm(null); setNotice("Annonce supprimée."); await loadData(); }
+    const { data, error: deleteError } = await supabase.from("announcements").delete().eq("id", id).select("id");
+    if (deleteError) setError(deleteError.message); else if (!data?.length) setError("L’annonce n’a pas été supprimée. Vérifiez les droits d’accès Supabase."); else { setConfirm(null); setNotice("Annonce supprimée."); await loadData(); }
   }
 
   async function uploadPhoto(event: FormEvent<HTMLFormElement>) {
@@ -172,7 +174,7 @@ export default function AdminDashboard({ page }: { page: AdminPage }) {
     if (uploadError) { setError(uploadError.message); setGalleryBusy(false); return; }
     const storagePath = uploaded.path || path;
     const { data: url } = supabase.storage.from("gallery").getPublicUrl(storagePath);
-    const { error: insertError } = await supabase.from("gallery_images").insert({ title: galleryTitle.trim(), caption: galleryCaption.trim(), image_url: url.publicUrl, storage_path: storagePath });
+    const { error: insertError } = await supabase.from("gallery_images").insert({ title: galleryTitle.trim(), caption: galleryCaption.trim(), image_url: url.publicUrl, storage_path: storagePath }).select("id").single();
     if (insertError) {
       const { error: cleanupError } = await supabase.storage.from("gallery").remove([storagePath]);
       setError(cleanupError ? `${insertError.message} Le fichier Storage n’a pas pu être nettoyé : ${cleanupError.message}` : insertError.message);
@@ -182,8 +184,9 @@ export default function AdminDashboard({ page }: { page: AdminPage }) {
 
   async function deleteGalleryPhoto(image: AdminGalleryImage) {
     if (!supabase) return;
-    const { error: rowError } = await supabase.from("gallery_images").delete().eq("id", image.id);
+    const { data: deletedRows, error: rowError } = await supabase.from("gallery_images").delete().eq("id", image.id).select("id");
     if (rowError) { setError(rowError.message); return; }
+    if (!deletedRows?.length) { setError("La photo n’a pas été supprimée. Vérifiez les droits d’accès Supabase."); return; }
     let storageError = "";
     if (image.storagePath) { const result = await supabase.storage.from("gallery").remove([image.storagePath]); storageError = result.error?.message ?? ""; }
     setConfirm(null); await loadData();

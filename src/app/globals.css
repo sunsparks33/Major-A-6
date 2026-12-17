@@ -119,6 +119,8 @@ button, select { font: inherit; }
 @media (max-width: 700px) { .gallery-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }.gallery-card,.gallery-card-1,.gallery-card-4 { grid-column: span 1; }.gallery-image,.gallery-card-1 .gallery-image,.gallery-card-4 .gallery-image { height: 155px; }.gallery-card figcaption { padding: 10px; }.gallery-card figcaption span { font-size: 6px; }.gallery-card figcaption strong { font-size: 11px; } }
 .community-panel .announcements { border-top: 1px solid #d6ded2; margin-top: 14px; padding-top: 13px; }
 .community-panel .announcements .section-label { margin: 0 0 5px; }
+.announcement-status { margin: 7px 0 10px; padding: 9px 10px; border-left: 2px solid var(--forest); background: #edf4ef; color: #40554a; font-size: 9px; line-height: 1.5; }
+.announcement-status small { display: block; margin-top: 4px; color: #738077; font-size: 8px; overflow-wrap: anywhere; }
 .community-panel .announcement { padding: 9px 0; border-top: 1px solid #d6ded2; }
 .community-panel .announcement:first-of-type { border-top: 0; }
 .community-panel .announcement-top { font-size: 6px; }
