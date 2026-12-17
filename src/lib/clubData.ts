@@ -69,6 +69,7 @@ function mapAnnouncement(row: Record<string, unknown>): Announcement {
     date: asString(row.date ?? row.published_at, "CLUB UPDATE"),
     title: asString(row.title, "Club announcement"),
     message: asString(row.message ?? row.body ?? row.content),
+    pinned: Boolean(row.pinned ?? row.is_pinned ?? false),
   };
 }
 
@@ -105,9 +106,14 @@ export async function fetchClubAnnouncements(): Promise<Announcement[]> {
   if (!supabase) return fallbackAnnouncements;
   try {
     const { data, error } = await supabase.from("announcements").select("*");
-    if (error) return fallbackAnnouncements;
-    return (data ?? []).map((row) => mapAnnouncement(row as Record<string, unknown>));
-  } catch {
+    if (error) {
+      console.warn("[Club Major A-6] Could not load announcements from Supabase; using local announcements.", error.message);
+      return fallbackAnnouncements;
+    }
+    if (!data?.length) return fallbackAnnouncements;
+    return data.map((row) => mapAnnouncement(row as Record<string, unknown>)).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+  } catch (error) {
+    console.warn("[Club Major A-6] Announcement request failed; using local announcements.", error);
     return fallbackAnnouncements;
   }
 }

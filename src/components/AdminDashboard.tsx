@@ -11,13 +11,14 @@ type AdminPage = "overview" | "runs" | "announcements" | "gallery" | "settings";
 type RunForm = { title: string; category: string; eventDate: string; location: string; distance: string; pace: string; description: string };
 type AdminRun = { id: string; title: string; category: string; eventDate: string; location: string; distance: string; pace: string; description: string; rsvpCount: number };
 type Attendee = { id: string; name: string; paceGroup: string; createdAt: string };
-type AdminAnnouncement = { id: string; title: string; message: string; category: string; pinned: boolean; date: string };
+type AdminAnnouncement = { id: string; title: string; message: string; category: string; pinned: boolean; pinColumn: "pinned" | "is_pinned"; contentColumn: "message" | "body" | "content"; date: string };
 type AdminGalleryImage = { id: string; title: string; caption: string; imageUrl: string; storagePath: string; createdAt: string };
 type ConfirmAction = { kind: "run" | "announcement" | "gallery"; id: string; title: string } | null;
 
 const emptyRun: RunForm = { title: "", category: "Easy", eventDate: "", location: "", distance: "", pace: "", description: "" };
 const asString = (value: unknown) => typeof value === "string" ? value : "";
 const errorMessage = (value: unknown) => value instanceof Error ? value.message : "Une erreur est survenue. Réessayez.";
+const isMissingColumn = (error: { code?: string; message?: string } | null, column: string) => Boolean(error && /does not exist|schema cache/i.test(error.message ?? "") && new RegExp(`(?:column|find).*['\"]?${column}['\"]?.*(?:does not exist|schema cache)|(?:does not exist|schema cache).*['\"]?${column}['\"]?`, "i").test(error.message ?? ""));
 const formatDate = (value: string, options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" }) => {
   const date = new Date(value);
   return value && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat("fr-MA", options).format(date) : "Date à définir";
@@ -78,7 +79,7 @@ export default function AdminDashboard({ page }: { page: AdminPage }) {
     setRuns(mappedRuns);
     setRecentRsvps(rsvpRows.map((row, index) => ({ id: asString(row.id) || `rsvp-${index}`, runId: asString(row.run_id), name: asString(row.name) || "Runner", paceGroup: asString(row.pace_group) || "Allure à confirmer", createdAt: asString(row.created_at) })).slice(0, 8));
     if (announcementResult.error) setError(`Annonces : ${announcementResult.error.message}`);
-    else setAnnouncements(((announcementResult.data ?? []) as DbRow[]).map((row) => ({ id: asString(row.id), title: asString(row.title) || "Annonce", message: asString(row.message ?? row.body ?? row.content), category: asString(row.category) || "CLUB NEWS", pinned: Boolean(row.pinned), date: asString(row.date ?? row.created_at) })));
+    else setAnnouncements(((announcementResult.data ?? []) as DbRow[]).map((row) => ({ id: asString(row.id), title: asString(row.title) || "Annonce", message: asString(row.message ?? row.body ?? row.content), category: asString(row.category) || "CLUB NEWS", pinned: Boolean(row.pinned ?? row.is_pinned ?? false), pinColumn: Object.prototype.hasOwnProperty.call(row, "pinned") ? "pinned" : "is_pinned", contentColumn: Object.prototype.hasOwnProperty.call(row, "message") ? "message" : Object.prototype.hasOwnProperty.call(row, "body") ? "body" : "content", date: asString(row.date ?? row.published_at ?? row.created_at) })));
     if (galleryResult.error) setError((current) => current ? `${current} · Galerie : ${galleryResult.error.message}` : `Galerie : ${galleryResult.error.message}`);
     else setGallery(((galleryResult.data ?? []) as DbRow[]).map((row) => ({ id: asString(row.id), title: asString(row.title), caption: asString(row.caption), imageUrl: asString(row.image_url), storagePath: asString(row.storage_path), createdAt: asString(row.created_at) })));
     setBusy(false);
@@ -132,14 +133,28 @@ export default function AdminDashboard({ page }: { page: AdminPage }) {
 
   async function createAnnouncement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!supabase) return;
-    const { error: createError } = await supabase.from("announcements").insert({ title: announcementTitle.trim(), message: announcementMessage.trim(), category: "CLUB NEWS", pinned: false });
-    if (createError) setError(createError.message); else { setAnnouncementTitle(""); setAnnouncementMessage(""); setNotice("Annonce publiée."); await loadData(); }
+    const preferredPin = announcements[0]?.pinColumn ?? "pinned";
+    const preferredContent = announcements[0]?.contentColumn ?? "message";
+    const pinColumns = [preferredPin, preferredPin === "pinned" ? "is_pinned" : "pinned"] as const;
+    const contentColumns = [preferredContent, preferredContent === "message" ? "body" : "message"] as const;
+    let createError: { code?: string; message: string } | null = null;
+    let saved = false;
+    for (const contentColumn of contentColumns) {
+      for (const pinColumn of pinColumns) {
+        const { error: insertError } = await supabase.from("announcements").insert({ title: announcementTitle.trim(), [contentColumn]: announcementMessage.trim(), category: "CLUB NEWS", [pinColumn]: false });
+        if (!insertError) { saved = true; createError = null; break; }
+        createError = insertError;
+        if (!isMissingColumn(insertError, contentColumn) && !isMissingColumn(insertError, pinColumn)) break;
+      }
+      if (saved || (createError && !isMissingColumn(createError, contentColumns[0]) && !isMissingColumn(createError, contentColumns[1]) && !isMissingColumn(createError, pinColumns[0]) && !isMissingColumn(createError, pinColumns[1]))) break;
+    }
+    if (createError) setError(createError.message); else if (saved) { setAnnouncementTitle(""); setAnnouncementMessage(""); setNotice("Annonce publiée."); await loadData(); }
   }
 
   async function togglePinned(item: AdminAnnouncement) {
     if (!supabase) return;
-    const { error: updateError } = await supabase.from("announcements").update({ pinned: !item.pinned }).eq("id", item.id);
-    if (updateError) setError(updateError.message); else await loadData();
+    const { error: updateError } = await supabase.from("announcements").update({ [item.pinColumn]: !item.pinned }).eq("id", item.id);
+    if (updateError) setError(updateError.message); else { setNotice(item.pinned ? "Annonce désépinglée." : "Annonce épinglée."); await loadData(); }
   }
 
   async function deleteAnnouncement(id: string) {

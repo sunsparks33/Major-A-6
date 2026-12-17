@@ -2,8 +2,8 @@
   "/_not-found/page": "app/_not-found/page.js",
   "/page": "app/page.js",
   "/admin/announcements/page": "app/admin/announcements/page.js",
-  "/admin/runs/page": "app/admin/runs/page.js",
-  "/admin/settings/page": "app/admin/settings/page.js",
   "/admin/gallery/page": "app/admin/gallery/page.js",
-  "/admin/page": "app/admin/page.js"
+  "/admin/page": "app/admin/page.js",
+  "/admin/runs/page": "app/admin/runs/page.js",
+  "/admin/settings/page": "app/admin/settings/page.js"
 }

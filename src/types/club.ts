@@ -80,6 +80,7 @@ export interface Announcement {
   date: string;
   title: string;
   message: string;
+  pinned?: boolean;
 }
 
 export interface GalleryPhoto {
