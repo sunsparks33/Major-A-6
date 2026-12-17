@@ -41,6 +41,7 @@ export default function WeeklySchedule() {
     const result = await createRunRsvp(input);
     setAttendeeCounts((current) => ({ ...current, [input.runId]: (current[input.runId] ?? 0) + 1 }));
     if (!result.persisted) setOffline(true);
+    return { persisted: result.persisted };
   }
 
   return <section className="schedule-section content-section" id="schedule">
