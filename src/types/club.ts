@@ -87,6 +87,16 @@ export interface GalleryPhoto {
   alt: string;
   title: string;
   category: string;
+  caption?: string;
+}
+
+export interface GalleryImage {
+  id: string;
+  title: string;
+  caption: string;
+  imageUrl: string;
+  storagePath: string;
+  createdAt: string;
 }
 
 export interface CommunityLink {

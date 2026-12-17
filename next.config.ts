@@ -5,6 +5,13 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: process.cwd(),
   images: {
     unoptimized: false,
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "qiuyeapodzvrefmxwent.supabase.co",
+        pathname: "/storage/v1/object/public/gallery/**",
+      },
+    ],
   },
 };
 

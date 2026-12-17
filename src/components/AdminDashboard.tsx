@@ -2,7 +2,8 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, Check, ChevronDown, Clock3, ExternalLink, LoaderCircle, LogOut, MapPin, Megaphone, Pencil, Plus, Trash2, Users, X } from "lucide-react";
+import Image from "next/image";
+import { CalendarDays, Check, ChevronDown, Clock3, ExternalLink, ImagePlus, LoaderCircle, LogOut, MapPin, Megaphone, Pencil, Plus, Trash2, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 type DbRow = Record<string, unknown>;
@@ -10,6 +11,7 @@ type RunForm = { title: string; category: string; startsAt: string; location: st
 type AdminRun = { id: string; title: string; category: string; startsAt: string; location: string; distance: string; mapsUrl: string; paceGroups: string[]; description: string; rsvpCount: number };
 type Attendee = { id: string; name: string; paceGroup: string; createdAt: string };
 type AdminAnnouncement = { id: string; title: string; message: string; category: string; pinned: boolean; date: string };
+type AdminGalleryImage = { id: string; title: string; caption: string; imageUrl: string; storagePath: string; createdAt: string };
 
 const blankRun: RunForm = { title: "", category: "Easy", startsAt: "", location: "", distance: "", mapsUrl: "", paceGroups: "", description: "" };
 const prettyError = (error: unknown) => error instanceof Error ? error.message : "Une erreur est survenue. Réessayez.";
@@ -27,6 +29,12 @@ export default function AdminDashboard() {
   const [notice, setNotice] = useState("");
   const [runs, setRuns] = useState<AdminRun[]>([]);
   const [announcements, setAnnouncements] = useState<AdminAnnouncement[]>([]);
+  const [galleryImages, setGalleryImages] = useState<AdminGalleryImage[]>([]);
+  const [galleryError, setGalleryError] = useState("");
+  const [galleryFile, setGalleryFile] = useState<File | null>(null);
+  const [galleryTitle, setGalleryTitle] = useState("");
+  const [galleryCaption, setGalleryCaption] = useState("");
+  const [galleryBusy, setGalleryBusy] = useState(false);
   const [selectedRunId, setSelectedRunId] = useState("");
   const [attendees, setAttendees] = useState<Attendee[]>([]);
   const [attendeesBusy, setAttendeesBusy] = useState(false);
@@ -37,16 +45,17 @@ export default function AdminDashboard() {
   const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementMessage, setAnnouncementMessage] = useState("");
   const [announcementBusy, setAnnouncementBusy] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState<{ type: "run" | "announcement"; id: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ type: "run" | "announcement" | "gallery"; id: string } | null>(null);
 
   const loadDashboard = useCallback(async () => {
     if (!supabase) return;
     setPageBusy(true);
     setError("");
-    const [runResult, rsvpResult, announcementResult] = await Promise.all([
+    const [runResult, rsvpResult, announcementResult, galleryResult] = await Promise.all([
       supabase.from("runs").select("*"),
       supabase.from("rsvps").select("id,run_id,name,pace_group,created_at"),
       supabase.from("announcements").select("*"),
+      supabase.from("gallery_images").select("id,title,caption,image_url,storage_path,created_at").order("created_at", { ascending: false }),
     ]);
     if (runResult.error || rsvpResult.error || announcementResult.error) {
       setError(prettyError(runResult.error ?? rsvpResult.error ?? announcementResult.error));
@@ -78,6 +87,14 @@ export default function AdminDashboard() {
     }));
     setRuns(mappedRuns);
     setAnnouncements(mappedAnnouncements);
+    if (galleryResult.error) setGalleryError(galleryResult.error.message);
+    else {
+      setGalleryError("");
+      setGalleryImages(((galleryResult.data ?? []) as DbRow[]).map((row) => ({
+        id: stringValue(row.id), title: stringValue(row.title), caption: stringValue(row.caption),
+        imageUrl: stringValue(row.image_url), storagePath: stringValue(row.storage_path), createdAt: stringValue(row.created_at),
+      })));
+    }
     setPageBusy(false);
   }, []);
 
@@ -173,6 +190,47 @@ export default function AdminDashboard() {
     if (deleteError) setError(deleteError.message); else { setConfirmDelete(null); setNotice("Annonce supprimée."); await loadDashboard(); }
   }
 
+  async function uploadGalleryImage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || !galleryFile) return;
+    setGalleryBusy(true); setGalleryError(""); setNotice("");
+    const extension = galleryFile.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+    const storagePath = `${Date.now()}-${crypto.randomUUID()}.${extension}`;
+    const { data: uploadData, error: uploadError } = await supabase.storage.from("gallery").upload(storagePath, galleryFile, { contentType: galleryFile.type || undefined, upsert: false });
+    if (uploadError) {
+      setGalleryError(uploadError.message); setGalleryBusy(false); return;
+    }
+    const path = uploadData.path || storagePath;
+    const { data: publicUrlData } = supabase.storage.from("gallery").getPublicUrl(path);
+    const { error: insertError } = await supabase.from("gallery_images").insert({
+      title: galleryTitle.trim(), caption: galleryCaption.trim(), image_url: publicUrlData.publicUrl, storage_path: path,
+    });
+    if (insertError) {
+      const { error: cleanupError } = await supabase.storage.from("gallery").remove([path]);
+      setGalleryError(cleanupError ? `${insertError.message} Le fichier reste dans Storage (${cleanupError.message}).` : insertError.message);
+    } else {
+      setGalleryFile(null); setGalleryTitle(""); setGalleryCaption(""); setNotice("Photo ajoutée à la galerie.");
+      await loadDashboard();
+    }
+    setGalleryBusy(false);
+  }
+
+  async function deleteGalleryImage(image: AdminGalleryImage) {
+    if (!supabase) return;
+    setGalleryError(""); setNotice("");
+    const { error: rowError } = await supabase.from("gallery_images").delete().eq("id", image.id);
+    if (rowError) { setGalleryError(rowError.message); return; }
+    let storageRemovalError = "";
+    if (image.storagePath) {
+      const { error: storageError } = await supabase.storage.from("gallery").remove([image.storagePath]);
+      if (storageError) storageRemovalError = storageError.message;
+    }
+    setConfirmDelete(null);
+    await loadDashboard();
+    if (storageRemovalError) setGalleryError(`La photo a été retirée de la galerie, mais le fichier Storage n’a pas pu être supprimé : ${storageRemovalError}`);
+    else setNotice("Photo supprimée de la galerie.");
+  }
+
   if (!sessionReady) return <main className="admin-shell admin-center"><div className="admin-loading"><LoaderCircle className="admin-spin" size={22} /> Vérification de la session…</div></main>;
 
   if (!supabase) return <main className="admin-shell admin-center"><section className="admin-auth-card"><Brand /><h1>Admin Club</h1><p>Ajoutez les clés publiques Supabase pour ouvrir le tableau de bord.</p></section></main>;
@@ -191,6 +249,7 @@ export default function AdminDashboard() {
       {selectedRun && <div className="admin-attendees"><div className="admin-attendee-heading"><div><p className="admin-eyebrow">LISTE DES COUREURS</p><h3>{selectedRun.title}</h3></div><button className="admin-icon-button" aria-label="Fermer la liste" onClick={() => setSelectedRunId("")}><X size={17} /></button></div>{attendeesBusy ? <div className="admin-loading"><LoaderCircle className="admin-spin" size={18} /> Chargement des inscrits…</div> : attendees.length ? <div className="admin-attendee-list">{attendees.map((person) => <div className="admin-attendee" key={person.id}><span className="admin-runner-avatar">{person.name.slice(0, 1).toUpperCase()}</span><span className="admin-attendee-name"><b>{person.name}</b><small>{dateLabel(person.createdAt)}</small></span><span className="admin-attendee-pace">{person.paceGroup}</span></div>)}</div> : <p className="admin-empty">Aucun coureur inscrit pour le moment.</p>}</div>}
     </section>
     <section className="admin-section admin-announcements-section"><div className="admin-section-heading"><div><p className="admin-eyebrow">VIE DU CLUB</p><h2><em>Announcements</em></h2></div><Megaphone className="admin-section-icon" size={23} /></div><form className="admin-form admin-announcement-form" onSubmit={createAnnouncement}><label>Titre<input required value={announcementTitle} onChange={(e) => setAnnouncementTitle(e.target.value)} placeholder="Prochaine course à Casablanca" /></label><label>Message<textarea required rows={3} value={announcementMessage} onChange={(e) => setAnnouncementMessage(e.target.value)} placeholder="Partagez une actualité avec le club…" /></label><button className="admin-primary" disabled={announcementBusy}>{announcementBusy ? <LoaderCircle className="admin-spin" size={16} /> : <Plus size={16} />} Publier l’annonce</button></form><div className="admin-announcement-list">{announcements.map((item) => <article className="admin-announcement" key={item.id}><div className="admin-announcement-copy"><div className="admin-run-top"><span className="admin-run-category">{item.category}</span>{item.pinned && <span className="admin-pinned">ÉPINGLÉE</span>}</div><h3>{item.title}</h3><p>{item.message}</p><small>{dateLabel(item.date)}</small></div><div className="admin-announcement-actions"><button className={`admin-secondary ${item.pinned ? "is-pinned" : ""}`} onClick={() => void togglePinned(item)}>{item.pinned ? "Désépingler" : "Épingler"}</button><button className="admin-icon-button admin-danger-icon" aria-label={`Supprimer ${item.title}`} onClick={() => setConfirmDelete({ type: "announcement", id: item.id })}><Trash2 size={15} /></button></div>{confirmDelete?.type === "announcement" && confirmDelete.id === item.id && <div className="admin-confirm-delete"><span>Supprimer cette annonce ?</span><button onClick={() => setConfirmDelete(null)}>Annuler</button><button className="admin-confirm-danger" onClick={() => void deleteAnnouncement(item)}>Supprimer</button></div>}</article>)}{!announcements.length && <p className="admin-empty">Pas encore d’annonce. Ajoutez les nouvelles du club ici.</p>}</div></section>
+    <section className="admin-section admin-gallery-section"><div className="admin-section-heading"><div><p className="admin-eyebrow">PHOTOS DU CLUB</p><h2>Galerie <em>Photos</em></h2></div><ImagePlus className="admin-section-icon" size={24} /></div><p className="admin-intro">Ajoutez les moments forts des sorties, courses et entraînements du club.</p>{galleryError && <div className="admin-alert" role="alert"><X size={16} />{galleryError}</div>}<form className="admin-form admin-gallery-form" onSubmit={(event) => void uploadGalleryImage(event)}><label>Photo<input type="file" accept="image/*" required={!galleryFile} onChange={(event) => setGalleryFile(event.target.files?.[0] ?? null)} />{galleryFile && <small>Fichier sélectionné : {galleryFile.name}</small>}</label><div className="admin-form-grid"><label>Titre <small>(facultatif)</small><input value={galleryTitle} onChange={(event) => setGalleryTitle(event.target.value)} placeholder="Sortie à la Corniche" /></label><label>Légende <small>(facultatif)</small><input value={galleryCaption} onChange={(event) => setGalleryCaption(event.target.value)} placeholder="Un samedi matin ensemble" /></label></div><button className="admin-primary" disabled={galleryBusy || !galleryFile}>{galleryBusy ? <LoaderCircle className="admin-spin" size={16} /> : <ImagePlus size={16} />} Ajouter à la galerie</button></form>{pageBusy ? <div className="admin-loading"><LoaderCircle className="admin-spin" size={18} /> Chargement des photos…</div> : galleryImages.length ? <div className="admin-gallery-grid">{galleryImages.map((image) => <article className="admin-gallery-card" key={image.id}><div className="admin-gallery-thumb"><Image src={image.imageUrl} alt={image.title || image.caption || "Photo du Club Major A-6"} fill sizes="(max-width: 650px) 50vw, 240px" className="object-cover" /></div><div className="admin-gallery-meta"><strong>{image.title || "Photo du club"}</strong>{image.caption && <p>{image.caption}</p>}<small>{dateLabel(image.createdAt)}</small><button className="admin-icon-button admin-danger-icon" aria-label={`Supprimer la photo ${image.title || "du club"}`} onClick={() => setConfirmDelete({ type: "gallery", id: image.id })}><Trash2 size={15} /> Supprimer</button></div>{confirmDelete?.type === "gallery" && confirmDelete.id === image.id && <div className="admin-confirm-delete"><span>Supprimer la photo et son fichier ?</span><button onClick={() => setConfirmDelete(null)}>Annuler</button><button className="admin-confirm-danger" onClick={() => void deleteGalleryImage(image)}>Supprimer</button></div>}</article>)}</div> : <p className="admin-empty">Aucune photo publiée. Ajoutez les premiers moments du club.</p>}</section>
     <footer className="admin-footer"><span>MAJOR A-6 · CASABLANCA RUNNING CLUB</span><a href="https://www.instagram.com/major.a6/" target="_blank" rel="noreferrer">@major.a6 <ExternalLink size={12} /></a></footer></div></main>;
 }
 
